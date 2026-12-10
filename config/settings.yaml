@@ -1,0 +1,107 @@
+# EGX-AI configuration.
+# Everything tunable lives here so experiments never require code edits.
+
+history_years: 5
+
+universe:
+  # EGX30 leaders; Yahoo Finance uses the ".CA" suffix for Egyptian equities.
+  # yfinance coverage of EGX varies per ticker — `pull-data` logs any sparse
+  # series; remove or replace those here.
+  equities:
+    - COMI.CA   # Commercial International Bank
+    - TMGH.CA   # Talaat Moustafa Group
+    - HRHO.CA   # EFG Holding
+    - SWDY.CA   # Elsewedy Electric
+    - ETEL.CA   # Telecom Egypt
+    - EGAL.CA   # Egypt Kuwait Holding
+    - ABUK.CA   # Abu Qir Fertilizers
+    - MFSC.CA   # Misr Fertilizers (MOPCO)
+    - EAST.CA   # Eastern Company
+    - AMOC.CA   # Alexandria Mineral Oils Company
+    - SKPC.CA   # Sidi Kerir Petrochemicals
+    - ORHD.CA   # Orascom Development Holding
+  # Sector map powering the sector-excess and one-hot features
+  sectors:
+    banks: [COMI.CA]
+    financial_services: [HRHO.CA]
+    telecom: [ETEL.CA]
+    diversified: [EGAL.CA]
+    real_estate: [TMGH.CA, ORHD.CA]
+    fertilizers: [ABUK.CA, MFSC.CA]
+    tobacco: [EAST.CA]
+    oil_gas: [AMOC.CA]
+    petrochemicals: [SKPC.CA]
+    industrials: [SWDY.CA]
+
+macro:
+  usd_ticker: "EGP=X"        # Yahoo's USD/EGP quote (normalized to USD/EGP on load)
+  gold_ticker: "GC=F"        # COMEX gold futures, USD/oz
+  benchmark_ticker: "EGX30"  # cached from investing.com (Yahoo serves no history)
+  benchmark_investing_slug: "indices/egx30"
+
+shariah:
+  # EGX33 Shariah-style seed list: conventional banks and financial-services
+  # names are excluded (COMI, HRHO), as is the diversified holding EGAL.
+  # Verify against the official semiannual EGX33 constituents before relying
+  # on this for anything beyond research.
+  compliant:
+    - TMGH.CA
+    - SWDY.CA
+    - ETEL.CA
+    - ABUK.CA
+    - MFSC.CA
+    - EAST.CA
+    - AMOC.CA
+    - SKPC.CA
+    - ORHD.CA
+
+model:
+  horizon_days: 5            # predict the forward N-day return
+  lgbm:
+    n_estimators: 300
+    learning_rate: 0.05
+    num_leaves: 31
+    min_child_samples: 50    # overfitting guard for small EGX data (doc recommendation)
+    subsample: 0.9
+    colsample_bytree: 0.8
+
+portfolio:
+  cov_window_days: 252       # lookback for covariance estimation
+  max_weight: 0.25           # hard cap per stock; avoids extreme Markowitz weights
+
+backtest:
+  months: 18                 # walk-forward test window at the end of the history
+  commission_per_side: 0.0035  # ~0.3-0.5% round-trip in Egypt; charged per side
+  tbill_investing_slug: "rates-bonds/egypt-3-month-bond-yield"  # verified public table
+  tbill_annual_rate: 0.22    # FALLBACK constant yield, used while the accumulated
+                             # T-bill series covers <90% of the backtest window
+
+disclosures:
+  listing_url: "https://www.egx.com.eg/en/NewsSearch.aspx"  # rendered via r.jina.ai
+
+news:
+  # Verified working feeds (2026-11-28). Dead: mubasher /rss (404), alborsaanews
+  # (DNS), asharqbusiness (403), zawya/reuters (blocked/removed).
+  feeds:
+    - name: enterprise_eg
+      url: "https://enterpriseam.com/egypt/feed/"
+    - name: enterprise_eg_ar
+      url: "https://enterpriseam.com/egypt-ar/feed/"
+    - name: arabfinance_economy
+      url: "https://arabfinance.com/ar/rss/rssbycat/1"
+    - name: egyptindependent_business
+      url: "https://egyptindependent.com/category/business/feed/"
+    - name: amwalalghad_egx
+      type: wpjson             # WordPress REST JSON (their /feed/ serves HTML)
+      url: "https://amwalalghad.com/wp-json/wp/v2/posts?categories=82015&per_page=20"
+  keywords:
+    - "EGX"
+    - "البورصة المصرية"
+    - "COMI"
+    - "البنك التجاري الدولي"
+    - "طلعت مصطفى"
+    - "سويدي"
+    - "أوراسكوم"
+    - "فوري"
+    - "اتصالات مصر"
+    - "المركزي المصري"
